@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Wallet, Landmark, PiggyBank } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { GlassPanel, StatTile } from '../components/Panel'
+import { GlassPanel, StatCard } from '../components/Panel'
 import { centsToEUR, dineroLibreReal } from '../lib/money'
 import { saldoCuenta, pendienteTarjeta } from '../lib/saldo'
 import { listCuentas, listMovimientos, listDeudas, listPrestamos, listDocumentos, listMedicacion } from '../lib/queries'
@@ -100,24 +101,29 @@ export function Hoy() {
         <GlassPanel className="p-6 text-sm text-white/60">Cargando…</GlassPanel>
       ) : (
         <>
-          <GlassPanel className="p-6">
-            <p className="text-sm text-white/60">Dinero libre real</p>
-            <p
-              className={`text-4xl font-semibold tabular-nums ${
-                resumen.libre < 0 ? 'text-rose-300' : 'text-white'
-              }`}
-            >
-              {centsToEUR(resumen.libre)}
-            </p>
-            <p className="mt-2 text-xs text-white/50">
-              Saldos {centsToEUR(resumen.saldosPropios)} − tarjetas comprometidas{' '}
-              {centsToEUR(resumen.cargosTarjeta)} − cuotas próximas {centsToEUR(resumen.cuotasDeudas)}
-            </p>
-          </GlassPanel>
+          <StatCard
+            titulo="Dinero libre real"
+            valor={centsToEUR(resumen.libre)}
+            detalle={`Saldos ${centsToEUR(resumen.saldosPropios)} − tarjetas ${centsToEUR(resumen.cargosTarjeta)} − cuotas próximas ${centsToEUR(resumen.cuotasDeudas)}`}
+            Icono={Wallet}
+            gradiente={resumen.libre < 0 ? 'rosa' : 'dorado'}
+            tendencia={resumen.libre < 0 ? 'bajada' : 'subida'}
+            className="p-6"
+          />
 
           <div className="grid grid-cols-2 gap-3">
-            <StatTile label="Por cobrar (préstamos)" value={centsToEUR(resumen.cuotasPrestamosPorCobrar)} tint="salvia" />
-            <StatTile label="Cuentas activas" value={(datos.cuentas ?? []).length} tint="lavanda" />
+            <StatCard
+              titulo="Por cobrar (préstamos)"
+              valor={centsToEUR(resumen.cuotasPrestamosPorCobrar)}
+              Icono={PiggyBank}
+              gradiente="esmeralda"
+            />
+            <StatCard
+              titulo="Cuentas activas"
+              valor={(datos.cuentas ?? []).length}
+              Icono={Landmark}
+              gradiente="azul"
+            />
           </div>
 
           <GlassPanel className="p-5">
