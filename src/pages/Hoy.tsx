@@ -103,12 +103,14 @@ export function Hoy() {
         <>
           <StatCard
             titulo="Dinero libre real"
-            valor={centsToEUR(resumen.libre)}
+            valor={
+              <span className={resumen.libre < 0 ? 'text-rose-300' : 'text-white'}>
+                {centsToEUR(resumen.libre)}
+              </span>
+            }
             detalle={`Saldos ${centsToEUR(resumen.saldosPropios)} − tarjetas ${centsToEUR(resumen.cargosTarjeta)} − cuotas próximas ${centsToEUR(resumen.cuotasDeudas)}`}
             Icono={Wallet}
-            gradiente={resumen.libre < 0 ? 'rosa' : 'dorado'}
-            tendencia={resumen.libre < 0 ? 'bajada' : 'subida'}
-            className="p-6"
+            className="p-5"
           />
 
           <div className="grid grid-cols-2 gap-3">
@@ -116,13 +118,11 @@ export function Hoy() {
               titulo="Por cobrar (préstamos)"
               valor={centsToEUR(resumen.cuotasPrestamosPorCobrar)}
               Icono={PiggyBank}
-              gradiente="esmeralda"
             />
             <StatCard
               titulo="Cuentas activas"
               valor={(datos.cuentas ?? []).length}
               Icono={Landmark}
-              gradiente="azul"
             />
           </div>
 

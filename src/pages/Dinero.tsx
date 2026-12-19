@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { GlassPanel, BentoCard } from '../components/Panel'
 import { centsToEUR } from '../lib/money'
 import { saldoCuenta, pendienteTarjeta } from '../lib/saldo'
@@ -61,15 +61,51 @@ export function Dinero() {
     }
   }
 
-  if (cargando) return <p className="text-white/60">Cargando…</p>
-
   const tarjetas = cuentas.filter((c) => c.tipo === 'tarjeta')
   const cuentasNormales = cuentas.filter((c) => c.tipo !== 'tarjeta')
 
+  const resumen = useMemo(() => {
+    const saldoTotal = cuentasNormales.reduce((acc, c) => acc + saldoCuenta(c, movimientos), 0)
+    const cargosTarjeta = tarjetas.reduce((acc, t) => acc + pendienteTarjeta(t, movimientos), 0)
+    const hoy = new Date()
+    const esEsteMes = (fecha: string) => {
+      const d = new Date(fecha)
+      return d.getFullYear() === hoy.getFullYear() && d.getMonth() === hoy.getMonth()
+    }
+    const entro = movimientos
+      .filter((m) => m.direccion === 'ingreso' && esEsteMes(m.fecha))
+      .reduce((acc, m) => acc + m.importe_centimos, 0)
+    const salio = movimientos
+      .filter((m) => m.direccion === 'gasto' && esEsteMes(m.fecha))
+      .reduce((acc, m) => acc + Math.abs(m.importe_centimos), 0)
+    return { saldoTotal, libre: saldoTotal - cargosTarjeta, entro, salio }
+  }, [cuentasNormales, tarjetas, movimientos])
+
+  if (cargando) return <p className="text-white/60">Cargando…</p>
+
   return (
     <div className="flex flex-col gap-6 text-white">
+      <div className="grid grid-cols-2 gap-3">
+        <BentoCard tint="perla" className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-[#55608a]">Saldo total</span>
+          <span className="text-xl font-semibold tabular-nums">{centsToEUR(resumen.saldoTotal)}</span>
+        </BentoCard>
+        <BentoCard tint="perla" className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-[#55608a]">Libre real</span>
+          <span className="text-xl font-semibold tabular-nums">{centsToEUR(resumen.libre)}</span>
+        </BentoCard>
+        <BentoCard tint="perla" className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-[#55608a]">Entró este mes</span>
+          <span className="text-xl font-semibold tabular-nums">{centsToEUR(resumen.entro)}</span>
+        </BentoCard>
+        <BentoCard tint="perla" className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-[#55608a]">Salió este mes</span>
+          <span className="text-xl font-semibold tabular-nums">{centsToEUR(resumen.salio)}</span>
+        </BentoCard>
+      </div>
+
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Dinero</h1>
+        <h2 className="text-sm font-semibold text-white/70">Acciones</h2>
         <div className="flex gap-2">
           <button
             onClick={() => setMostrarNuevaCuenta((v) => !v)}

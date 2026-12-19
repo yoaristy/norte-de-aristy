@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { Logo } from './Logo'
 import { GlassPanel } from './Panel'
-import { FondoAurora } from './Fondo'
 
 export function LockScreen() {
   const { biometricEnabled, pinEnabled, unlockWithBiometric, unlockWithPin, signOut } = useAuth()
@@ -33,7 +32,6 @@ export function LockScreen() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-(--color-azul-noche) px-4 text-white">
-      <FondoAurora />
       <div className="flex flex-col items-center gap-2">
         <Logo size={36} />
         <span className="text-sm font-semibold tracking-[0.3em]">NORTE</span>
