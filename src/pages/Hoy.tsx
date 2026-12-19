@@ -79,7 +79,7 @@ export function Hoy() {
     return { saldosPropios, cargosTarjeta, cuotasDeudas, cuotasPrestamosPorCobrar, libre }
   }, [datos])
 
-  const nombre = user?.email?.split('@')[0] ?? ''
+  const nombre = (user?.user_metadata?.full_name as string | undefined)?.split(' ')[0] ?? ''
 
   return (
     <div className="flex flex-col gap-5">

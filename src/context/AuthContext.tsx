@@ -13,7 +13,7 @@ interface AuthContextValue {
   biometricEnabled: boolean
   pinEnabled: boolean
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>
-  signUp: (email: string, password: string) => Promise<{ error: string | null }>
+  signUp: (email: string, password: string, nombre: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   /** Pide la huella/Face ID para desbloquear. Devuelve si tuvo éxito. */
   unlockWithBiometric: () => Promise<boolean>
@@ -90,8 +90,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
-  async function signUp(email: string, password: string) {
-    const { error } = await supabase.auth.signUp({ email, password })
+  async function signUp(email: string, password: string, nombre: string) {
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: nombre.trim() } },
+    })
     return { error: error?.message ?? null }
   }
 

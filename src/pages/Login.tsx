@@ -8,6 +8,7 @@ import { hasPinRegistered, registerPin } from '../lib/pinlock'
 export function Login() {
   const { session, signInWithPassword, signUp, setBiometricEnabled, setPinEnabled } = useAuth()
   const [modo, setModo] = useState<'entrar' | 'crear'>('entrar')
+  const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -26,8 +27,15 @@ export function Login() {
     setError(null)
     setAviso(null)
     setCargando(true)
+    if (modo === 'crear' && !nombre.trim()) {
+      setError('Escribe tu nombre.')
+      setCargando(false)
+      return
+    }
     const { error } =
-      modo === 'entrar' ? await signInWithPassword(email, password) : await signUp(email, password)
+      modo === 'entrar'
+        ? await signInWithPassword(email, password)
+        : await signUp(email, password, nombre)
     setCargando(false)
     if (error) {
       setError(error)
@@ -193,6 +201,17 @@ export function Login() {
             Tu vida con rumbo, propósito y organización.
           </p>
           <form onSubmit={onSubmit} className="flex flex-col gap-3">
+            {modo === 'crear' && (
+              <input
+                type="text"
+                required
+                placeholder="Tu nombre"
+                autoComplete="given-name"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/40 focus:border-(--color-dorado)"
+              />
+            )}
             <input
               type="email"
               required
