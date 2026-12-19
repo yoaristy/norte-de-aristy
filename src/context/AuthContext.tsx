@@ -12,6 +12,10 @@ interface AuthContextValue {
   biometricEnabled: boolean
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>
   signUp: (email: string, password: string) => Promise<{ error: string | null }>
+  /** Envía un código de 6 dígitos al correo para entrar sin contraseña. */
+  sendLoginCode: (email: string) => Promise<{ error: string | null }>
+  /** Comprueba el código recibido por correo y entra. */
+  verifyLoginCode: (email: string, code: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   /** Pide la huella/Face ID para desbloquear. Devuelve si tuvo éxito. */
   unlock: () => Promise<boolean>
@@ -84,6 +88,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
+  async function sendLoginCode(email: string) {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    })
+    return { error: error?.message ?? null }
+  }
+
+  async function verifyLoginCode(email: string, code: string) {
+    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+    return { error: error?.message ?? null }
+  }
+
   async function signOut() {
     await supabase.auth.signOut()
   }
@@ -113,6 +130,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         biometricEnabled,
         signInWithPassword,
         signUp,
+        sendLoginCode,
+        verifyLoginCode,
         signOut,
         unlock,
         lock,
