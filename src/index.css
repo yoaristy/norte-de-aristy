@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta Norte — tomada del documento de diseño visual (sección 10) */
+  --color-azul-noche: #08172e;
+  --color-cristal-azul: #12315e;
+  --color-perla-calida: #f7f1e5;
+  --color-lavanda: #e9e6f5;
+  --color-salvia: #dce8d8;
+  --color-dorado: #e9a93b;
+
+  /* Radios */
+  --radius-panel: 28px;
+  --radius-tarjeta: 20px;
+  --radius-boton: 999px;
+
+  /* Tipografía: sans humanista/geométrica legible, cifras tabulares */
+  --font-sans: "Inter", "Figtree", ui-sans-serif, system-ui, sans-serif;
+
+  /* Espaciado base 4px ya cubierto por Tailwind (escala por defecto) */
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "lnum" 1; /* cifras tabulares */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Objetivo táctil mínimo 44×44px (sección 10) */
+button,
+a[role="button"] {
+  min-height: 44px;
+}
+
+.campo {
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.65rem 1rem;
+  color: white;
+  outline: none;
+}
+.campo:focus {
+  border-color: var(--color-dorado);
+}
+.campo option {
+  color: #1a2440;
+}
+
+/* Respeta "reducir movimiento" del sistema */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
