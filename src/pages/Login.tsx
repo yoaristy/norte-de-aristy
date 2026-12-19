@@ -1,16 +1,19 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { Logo } from '../components/Logo'
 import { GlassPanel } from '../components/Panel'
+import { isBiometricAvailable, hasBiometricRegistered, registerBiometric } from '../lib/biometric'
 
 export function Login() {
-  const { signInWithPassword, signUp } = useAuth()
+  const { session, signInWithPassword, signUp, setBiometricEnabled } = useAuth()
   const [modo, setModo] = useState<'entrar' | 'crear'>('entrar')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
+  const [ofrecerHuella, setOfrecerHuella] = useState(false)
+  const [activandoHuella, setActivandoHuella] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -27,6 +30,63 @@ export function Login() {
     if (modo === 'crear') {
       setAviso('Cuenta creada. Revisa tu correo para confirmarla antes de entrar.')
     }
+  }
+
+  // Tras iniciar sesión, si el dispositivo soporta huella/Face ID y aún no está
+  // activada para este usuario, se ofrece activarla (no se fuerza).
+  useEffect(() => {
+    if (!session) return
+    if (hasBiometricRegistered(session.user.id)) return
+    isBiometricAvailable().then((disponible) => setOfrecerHuella(disponible))
+  }, [session])
+
+  async function activarHuella() {
+    if (!session) return
+    setActivandoHuella(true)
+    setError(null)
+    try {
+      await registerBiometric(session.user.id, session.user.email ?? '')
+      setBiometricEnabled(true)
+      setOfrecerHuella(false)
+    } catch {
+      setError('No se pudo activar la huella en este dispositivo.')
+    } finally {
+      setActivandoHuella(false)
+    }
+  }
+
+  if (session && ofrecerHuella) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-(--color-azul-noche) px-4 text-white">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex flex-col items-center gap-2">
+            <Logo size={36} />
+            <span className="text-sm font-semibold tracking-[0.3em]">NORTE</span>
+          </div>
+          <GlassPanel className="flex flex-col items-center gap-4 p-6 text-center">
+            <h1 className="text-lg font-semibold">¿Entrar con huella o Face ID?</h1>
+            <p className="text-sm text-white/60">
+              Así no tendrás que escribir tu contraseña cada vez que abras Norte en este dispositivo.
+            </p>
+            {error && <p className="text-sm text-red-300">{error}</p>}
+            <button
+              onClick={activarHuella}
+              disabled={activandoHuella}
+              className="w-full rounded-full bg-(--color-dorado) px-4 py-3 text-sm font-semibold text-(--color-azul-noche) disabled:opacity-60"
+            >
+              {activandoHuella ? 'Un momento…' : 'Activar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOfrecerHuella(false)}
+              className="text-xs text-white/50 underline-offset-2 hover:underline"
+            >
+              Ahora no
+            </button>
+          </GlassPanel>
+        </div>
+      </div>
+    )
   }
 
   return (
