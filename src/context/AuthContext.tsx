@@ -2,31 +2,32 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { hasBiometricRegistered, verifyBiometric } from '../lib/biometric'
+import { hasPinRegistered, verifyPin } from '../lib/pinlock'
 
 interface AuthContextValue {
   session: Session | null
   user: User | null
   loading: boolean
-  /** true si hay sesión pero aún falta verificar la huella/Face ID en este dispositivo */
+  /** true si hay sesión pero aún falta verificar la huella/Face ID o el código en este dispositivo */
   locked: boolean
   biometricEnabled: boolean
+  pinEnabled: boolean
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>
   signUp: (email: string, password: string) => Promise<{ error: string | null }>
-  /** Envía un código de 6 dígitos al correo para entrar sin contraseña. */
-  sendLoginCode: (email: string) => Promise<{ error: string | null }>
-  /** Comprueba el código recibido por correo y entra. */
-  verifyLoginCode: (email: string, code: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   /** Pide la huella/Face ID para desbloquear. Devuelve si tuvo éxito. */
-  unlock: () => Promise<boolean>
+  unlockWithBiometric: () => Promise<boolean>
+  /** Comprueba el código de 6 dígitos para desbloquear. */
+  unlockWithPin: (pin: string) => Promise<{ ok: boolean; error?: string }>
   /** Vuelve a bloquear la app (por ejemplo, al pasar a segundo plano). */
   lock: () => void
   setBiometricEnabled: (enabled: boolean) => void
+  setPinEnabled: (enabled: boolean) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
-// Tras este tiempo en segundo plano, se vuelve a pedir la huella al volver.
+// Tras este tiempo en segundo plano, se vuelve a pedir el desbloqueo al volver.
 const BLOQUEO_TRAS_SEGUNDOS_EN_SEGUNDO_PLANO = 60
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -34,24 +35,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [locked, setLocked] = useState(false)
   const [biometricEnabled, setBiometricEnabledState] = useState(false)
+  const [pinEnabled, setPinEnabledState] = useState(false)
   const ocultadaDesde = useRef<number | null>(null)
+
+  function cargarCerrojos(s: Session | null) {
+    const biometria = s ? hasBiometricRegistered(s.user.id) : false
+    const pin = s ? hasPinRegistered(s.user.id) : false
+    setBiometricEnabledState(biometria)
+    setPinEnabledState(pin)
+    return biometria || pin
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       const s = data.session
       setSession(s)
-      const enabled = s ? hasBiometricRegistered(s.user.id) : false
-      setBiometricEnabledState(enabled)
-      setLocked(enabled)
+      setLocked(cargarCerrojos(s))
       setLoading(false)
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-        const enabled = newSession ? hasBiometricRegistered(newSession.user.id) : false
-        setBiometricEnabledState(enabled)
-        // Justo tras iniciar sesión con contraseña no hace falta volver a pedir la huella.
+        cargarCerrojos(newSession)
+        // Justo tras iniciar sesión con contraseña no hace falta volver a pedir el desbloqueo.
         setLocked(false)
       }
     })
@@ -69,14 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible' && ocultadaDesde.current !== null) {
         const segundos = (Date.now() - ocultadaDesde.current) / 1000
         ocultadaDesde.current = null
-        if (segundos >= BLOQUEO_TRAS_SEGUNDOS_EN_SEGUNDO_PLANO && biometricEnabled) {
+        if (segundos >= BLOQUEO_TRAS_SEGUNDOS_EN_SEGUNDO_PLANO && (biometricEnabled || pinEnabled)) {
           setLocked(true)
         }
       }
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
-  }, [biometricEnabled])
+  }, [biometricEnabled, pinEnabled])
 
   async function signInWithPassword(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -88,36 +95,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null }
   }
 
-  async function sendLoginCode(email: string) {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false },
-    })
-    return { error: error?.message ?? null }
-  }
-
-  async function verifyLoginCode(email: string, code: string) {
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-    return { error: error?.message ?? null }
-  }
-
   async function signOut() {
     await supabase.auth.signOut()
   }
 
-  async function unlock() {
+  async function unlockWithBiometric() {
     if (!session) return false
     const ok = await verifyBiometric(session.user.id)
     if (ok) setLocked(false)
     return ok
   }
 
+  async function unlockWithPin(pin: string) {
+    if (!session) return { ok: false, error: 'No hay sesión.' }
+    const resultado = await verifyPin(session.user.id, pin)
+    if (resultado.ok) setLocked(false)
+    return resultado
+  }
+
   function lock() {
-    if (biometricEnabled) setLocked(true)
+    if (biometricEnabled || pinEnabled) setLocked(true)
   }
 
   function setBiometricEnabled(enabled: boolean) {
     setBiometricEnabledState(enabled)
+  }
+
+  function setPinEnabled(enabled: boolean) {
+    setPinEnabledState(enabled)
   }
 
   return (
@@ -128,14 +133,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         locked,
         biometricEnabled,
+        pinEnabled,
         signInWithPassword,
         signUp,
-        sendLoginCode,
-        verifyLoginCode,
         signOut,
-        unlock,
+        unlockWithBiometric,
+        unlockWithPin,
         lock,
         setBiometricEnabled,
+        setPinEnabled,
       }}
     >
       {children}

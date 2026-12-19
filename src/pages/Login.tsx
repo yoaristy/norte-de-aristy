@@ -3,47 +3,29 @@ import { useAuth } from '../context/AuthContext'
 import { Logo } from '../components/Logo'
 import { GlassPanel } from '../components/Panel'
 import { isBiometricAvailable, hasBiometricRegistered, registerBiometric } from '../lib/biometric'
-
-type Modo = 'entrar' | 'crear' | 'codigo'
+import { hasPinRegistered, registerPin } from '../lib/pinlock'
 
 export function Login() {
-  const { session, signInWithPassword, signUp, sendLoginCode, verifyLoginCode, setBiometricEnabled } =
-    useAuth()
-  const [modo, setModo] = useState<Modo>('entrar')
+  const { session, signInWithPassword, signUp, setBiometricEnabled, setPinEnabled } = useAuth()
+  const [modo, setModo] = useState<'entrar' | 'crear'>('entrar')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [codigo, setCodigo] = useState('')
-  const [codigoEnviado, setCodigoEnviado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
-  const [ofrecerHuella, setOfrecerHuella] = useState(false)
-  const [activandoHuella, setActivandoHuella] = useState(false)
+
+  const [ofrecerAccesoRapido, setOfrecerAccesoRapido] = useState(false)
+  const [huellaDisponible, setHuellaDisponible] = useState(false)
+  const [activando, setActivando] = useState(false)
+  const [creandoPin, setCreandoPin] = useState(false)
+  const [pin1, setPin1] = useState('')
+  const [pin2, setPin2] = useState('')
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
     setAviso(null)
     setCargando(true)
-
-    if (modo === 'codigo') {
-      if (!codigoEnviado) {
-        const { error } = await sendLoginCode(email)
-        setCargando(false)
-        if (error) {
-          setError(error)
-          return
-        }
-        setCodigoEnviado(true)
-        setAviso('Te hemos enviado un código a tu correo. Introdúcelo abajo.')
-        return
-      }
-      const { error } = await verifyLoginCode(email, codigo)
-      setCargando(false)
-      if (error) setError(error)
-      return
-    }
-
     const { error } =
       modo === 'entrar' ? await signInWithPassword(email, password) : await signUp(email, password)
     setCargando(false)
@@ -56,38 +38,58 @@ export function Login() {
     }
   }
 
-  function cambiarModo(nuevo: Modo) {
-    setModo(nuevo)
-    setError(null)
-    setAviso(null)
-    setCodigoEnviado(false)
-    setCodigo('')
-  }
-
-  // Tras iniciar sesión, si el dispositivo soporta huella/Face ID y aún no está
-  // activada para este usuario, se ofrece activarla (no se fuerza).
+  // Tras iniciar sesión, si en este dispositivo aún no hay huella ni código
+  // configurados, se ofrece activar uno de los dos (no se fuerza).
   useEffect(() => {
     if (!session) return
-    if (hasBiometricRegistered(session.user.id)) return
-    isBiometricAvailable().then((disponible) => setOfrecerHuella(disponible))
+    const yaTieneAlgo = hasBiometricRegistered(session.user.id) || hasPinRegistered(session.user.id)
+    if (yaTieneAlgo) return
+    isBiometricAvailable().then((disponible) => {
+      setHuellaDisponible(disponible)
+      setOfrecerAccesoRapido(true)
+    })
   }, [session])
 
   async function activarHuella() {
     if (!session) return
-    setActivandoHuella(true)
+    setActivando(true)
     setError(null)
     try {
       await registerBiometric(session.user.id, session.user.email ?? '')
       setBiometricEnabled(true)
-      setOfrecerHuella(false)
+      setOfrecerAccesoRapido(false)
     } catch {
       setError('No se pudo activar la huella en este dispositivo.')
     } finally {
-      setActivandoHuella(false)
+      setActivando(false)
     }
   }
 
-  if (session && ofrecerHuella) {
+  async function crearPin(e: FormEvent) {
+    e.preventDefault()
+    if (!session) return
+    setError(null)
+    if (!/^\d{6}$/.test(pin1)) {
+      setError('El código debe tener 6 dígitos.')
+      return
+    }
+    if (pin1 !== pin2) {
+      setError('Los dos códigos no coinciden.')
+      return
+    }
+    setActivando(true)
+    try {
+      await registerPin(session.user.id, pin1)
+      setPinEnabled(true)
+      setOfrecerAccesoRapido(false)
+    } catch {
+      setError('No se pudo guardar el código en este dispositivo.')
+    } finally {
+      setActivando(false)
+    }
+  }
+
+  if (session && ofrecerAccesoRapido) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-(--color-azul-noche) px-4 text-white">
         <div className="w-full max-w-sm">
@@ -96,25 +98,80 @@ export function Login() {
             <span className="text-sm font-semibold tracking-[0.3em]">NORTE</span>
           </div>
           <GlassPanel className="flex flex-col items-center gap-4 p-6 text-center">
-            <h1 className="text-lg font-semibold">¿Entrar con huella o Face ID?</h1>
-            <p className="text-sm text-white/60">
-              Así no tendrás que escribir tu contraseña cada vez que abras Norte en este dispositivo.
-            </p>
-            {error && <p className="text-sm text-red-300">{error}</p>}
-            <button
-              onClick={activarHuella}
-              disabled={activandoHuella}
-              className="w-full rounded-full bg-(--color-dorado) px-4 py-3 text-sm font-semibold text-(--color-azul-noche) disabled:opacity-60"
-            >
-              {activandoHuella ? 'Un momento…' : 'Activar'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOfrecerHuella(false)}
-              className="text-xs text-white/50 underline-offset-2 hover:underline"
-            >
-              Ahora no
-            </button>
+            {!creandoPin ? (
+              <>
+                <h1 className="text-lg font-semibold">Acceso rápido en este dispositivo</h1>
+                <p className="text-sm text-white/60">
+                  Así no tendrás que escribir tu correo y contraseña cada vez que abras Norte aquí.
+                </p>
+                {error && <p className="text-sm text-red-300">{error}</p>}
+                {huellaDisponible && (
+                  <button
+                    onClick={activarHuella}
+                    disabled={activando}
+                    className="w-full rounded-full bg-(--color-dorado) px-4 py-3 text-sm font-semibold text-(--color-azul-noche) disabled:opacity-60"
+                  >
+                    {activando ? 'Un momento…' : 'Usar huella o Face ID'}
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setError(null)
+                    setCreandoPin(true)
+                  }}
+                  className="w-full rounded-full border border-white/20 px-4 py-3 text-sm font-semibold text-white/90"
+                >
+                  Crear un código de 6 dígitos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOfrecerAccesoRapido(false)}
+                  className="text-xs text-white/50 underline-offset-2 hover:underline"
+                >
+                  Ahora no
+                </button>
+              </>
+            ) : (
+              <form onSubmit={crearPin} className="flex w-full flex-col gap-3 text-left">
+                <h1 className="text-center text-lg font-semibold">Crea tu código</h1>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Nuevo código de 6 dígitos"
+                  value={pin1}
+                  onChange={(e) => setPin1(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-center text-lg tracking-[0.3em] outline-none placeholder:text-sm placeholder:tracking-normal placeholder:text-white/40 focus:border-(--color-dorado)"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Repite el código"
+                  value={pin2}
+                  onChange={(e) => setPin2(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-center text-lg tracking-[0.3em] outline-none placeholder:text-sm placeholder:tracking-normal placeholder:text-white/40 focus:border-(--color-dorado)"
+                />
+                {error && <p className="text-center text-sm text-red-300">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={activando}
+                  className="mt-1 rounded-full bg-(--color-dorado) px-4 py-3 text-sm font-semibold text-(--color-azul-noche) disabled:opacity-60"
+                >
+                  {activando ? 'Un momento…' : 'Guardar código'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreandoPin(false)
+                    setError(null)
+                  }}
+                  className="text-center text-xs text-white/50 underline-offset-2 hover:underline"
+                >
+                  Volver
+                </button>
+              </form>
+            )}
           </GlassPanel>
         </div>
       </div>
@@ -130,7 +187,7 @@ export function Login() {
         </div>
         <GlassPanel className="p-6">
           <h1 className="mb-1 text-xl font-semibold">
-            {modo === 'crear' ? 'Crear cuenta' : modo === 'codigo' ? 'Entrar con código' : 'Entrar'}
+            {modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}
           </h1>
           <p className="mb-5 text-sm text-white/60">
             Tu vida con rumbo, propósito y organización.
@@ -139,38 +196,22 @@ export function Login() {
             <input
               type="email"
               required
-              disabled={modo === 'codigo' && codigoEnviado}
               placeholder="Correo"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/40 focus:border-(--color-dorado) disabled:opacity-60"
+              className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/40 focus:border-(--color-dorado)"
             />
-            {modo === 'codigo' ? (
-              codigoEnviado && (
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  placeholder="Código de 6 dígitos"
-                  value={codigo}
-                  onChange={(e) => setCodigo(e.target.value)}
-                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-center text-lg tracking-[0.3em] outline-none placeholder:text-white/40 placeholder:tracking-normal focus:border-(--color-dorado)"
-                />
-              )
-            ) : (
-              <input
-                type="password"
-                required
-                minLength={8}
-                placeholder="Contraseña"
-                autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/40 focus:border-(--color-dorado)"
-              />
-            )}
+            <input
+              type="password"
+              required
+              minLength={8}
+              placeholder="Contraseña"
+              autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/40 focus:border-(--color-dorado)"
+            />
             {error && <p className="text-sm text-red-300">{error}</p>}
             {aviso && <p className="text-sm text-emerald-300">{aviso}</p>}
             <button
@@ -178,37 +219,16 @@ export function Login() {
               disabled={cargando}
               className="mt-2 rounded-full bg-(--color-dorado) px-4 py-3 text-sm font-semibold text-(--color-azul-noche) transition-opacity disabled:opacity-60"
             >
-              {cargando
-                ? 'Un momento…'
-                : modo === 'crear'
-                  ? 'Crear cuenta'
-                  : modo === 'codigo'
-                    ? codigoEnviado
-                      ? 'Entrar'
-                      : 'Enviar código'
-                    : 'Entrar'}
+              {cargando ? 'Un momento…' : modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}
             </button>
           </form>
-          <div className="mt-4 flex flex-col items-center gap-2">
-            {modo !== 'crear' && (
-              <button
-                type="button"
-                onClick={() => cambiarModo(modo === 'codigo' ? 'entrar' : 'codigo')}
-                className="text-xs text-white/60 underline-offset-2 hover:underline"
-              >
-                {modo === 'codigo' ? 'Entrar con contraseña' : 'Entrar con un código por correo'}
-              </button>
-            )}
-            {modo !== 'codigo' && (
-              <button
-                type="button"
-                onClick={() => cambiarModo(modo === 'entrar' ? 'crear' : 'entrar')}
-                className="text-xs text-white/60 underline-offset-2 hover:underline"
-              >
-                {modo === 'entrar' ? '¿Primera vez? Crea tu cuenta' : 'Ya tengo cuenta'}
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setModo(modo === 'entrar' ? 'crear' : 'entrar')}
+            className="mt-4 w-full text-center text-xs text-white/60 underline-offset-2 hover:underline"
+          >
+            {modo === 'entrar' ? '¿Primera vez? Crea tu cuenta' : 'Ya tengo cuenta'}
+          </button>
         </GlassPanel>
       </div>
     </div>
