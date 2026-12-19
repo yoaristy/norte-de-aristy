@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { GlassPanel } from '../components/Panel'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import type { Database } from '../types/database'
+
+type TablaNorte = keyof Database['public']['Tables']
 
 export function Ajustes() {
   const { user, signOut } = useAuth()
@@ -12,7 +15,7 @@ export function Ajustes() {
     setExportando(true)
     setMensaje(null)
     try {
-      const tablas = [
+      const tablas: TablaNorte[] = [
         'cuentas',
         'movimientos',
         'deudas',
