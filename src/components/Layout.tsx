@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Logo } from './Logo'
+import { FondoAurora } from './Fondo'
 
 const NAV_MOVIL = [
   { to: '/hoy', label: 'Hoy' },
@@ -23,9 +24,10 @@ const NAV_ESCRITORIO = [
 export function Layout() {
   return (
     <div className="min-h-dvh bg-(--color-azul-noche) text-white">
+      <FondoAurora />
       <div className="mx-auto flex min-h-dvh max-w-6xl">
         {/* Navegación de escritorio: panel lateral cristal azul */}
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-white/10 bg-(--color-cristal-azul)/60 p-4 md:flex">
+        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-white/10 bg-(--color-cristal-azul)/40 p-4 backdrop-blur-2xl md:flex">
           <div className="mb-6 flex items-center gap-2 px-2">
             <Logo />
             <span className="text-sm font-semibold tracking-[0.2em]">NORTE</span>
@@ -54,7 +56,7 @@ export function Layout() {
       </div>
 
       {/* Navegación móvil: barra inferior flotante de cristal */}
-      <nav className="fixed inset-x-4 bottom-4 z-20 flex justify-between gap-1 rounded-full border border-white/10 bg-(--color-cristal-azul)/90 p-1.5 shadow-[0_15px_40px_-10px_rgba(0,0,0,0.7)] backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-4 bottom-4 z-20 flex justify-between gap-1 rounded-full border border-white/15 bg-(--color-cristal-azul)/50 p-1.5 shadow-[0_15px_40px_-10px_rgba(0,0,0,0.7)] backdrop-blur-2xl md:hidden">
         {NAV_MOVIL.map((item) => (
           <NavLink
             key={item.to}

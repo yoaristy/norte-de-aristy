@@ -6,9 +6,10 @@ import { ArrowUpRight, ArrowDownRight, type LucideIcon } from 'lucide-react'
 export function GlassPanel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-[28px] border border-white/10 bg-[color-mix(in_srgb,var(--color-cristal-azul)_85%,transparent)] shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl ${className}`}
+      className={`relative overflow-hidden rounded-[28px] border border-white/15 bg-[color-mix(in_srgb,var(--color-cristal-azul)_45%,transparent)] shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl ${className}`}
     >
-      {children}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.08] via-transparent to-transparent" />
+      <div className="relative">{children}</div>
     </div>
   )
 }
@@ -69,9 +70,10 @@ export function StatCard({
     <motion.div
       whileHover={sinMovimiento ? undefined : { y: -4 }}
       transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-      className={`rounded-[20px] border border-white/10 bg-[color-mix(in_srgb,var(--color-cristal-azul)_70%,transparent)] p-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl ${className}`}
+      className={`relative overflow-hidden rounded-[20px] border border-white/15 bg-[color-mix(in_srgb,var(--color-cristal-azul)_40%,transparent)] p-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl ${className}`}
     >
-      <div className="flex items-center justify-between">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.1] via-transparent to-transparent" />
+      <div className="relative flex items-center justify-between">
         <div
           className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${GRADIENTES[gradiente]} shadow-lg`}
         >
@@ -88,9 +90,9 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className="mt-4 text-sm text-white/60">{titulo}</p>
-      <h3 className="text-2xl font-bold tabular-nums text-white">{valor}</h3>
-      {detalle && <p className="mt-1 text-xs text-white/40">{detalle}</p>}
+      <p className="relative mt-4 text-sm text-white/60">{titulo}</p>
+      <h3 className="relative text-2xl font-bold tabular-nums text-white">{valor}</h3>
+      {detalle && <p className="relative mt-1 text-xs text-white/40">{detalle}</p>}
     </motion.div>
   )
 }

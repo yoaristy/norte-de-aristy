@@ -4,6 +4,7 @@ import { Logo } from '../components/Logo'
 import { GlassPanel } from '../components/Panel'
 import { isBiometricAvailable, hasBiometricRegistered, registerBiometric } from '../lib/biometric'
 import { hasPinRegistered, registerPin } from '../lib/pinlock'
+import { FondoAurora } from '../components/Fondo'
 
 export function Login() {
   const { session, signInWithPassword, signUp, setBiometricEnabled, setPinEnabled } = useAuth()
@@ -100,6 +101,7 @@ export function Login() {
   if (session && ofrecerAccesoRapido) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-(--color-azul-noche) px-4 text-white">
+        <FondoAurora />
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center gap-2">
             <Logo size={36} />
@@ -188,6 +190,7 @@ export function Login() {
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-(--color-azul-noche) px-4 text-white">
+        <FondoAurora />
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-2">
           <Logo size={36} />
