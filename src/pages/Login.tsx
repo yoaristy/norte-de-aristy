@@ -248,6 +248,21 @@ export function Login() {
           >
             {modo === 'entrar' ? '¿Primera vez? Crea tu cuenta' : 'Ya tengo cuenta'}
           </button>
+          <button
+            type="button"
+            disabled={cargando}
+            onClick={async () => {
+              setError(null)
+              setAviso(null)
+              setCargando(true)
+              const { error } = await signInWithPassword('demo@norte.app', 'norte-demo-2026')
+              setCargando(false)
+              if (error) setError(error)
+            }}
+            className="mt-3 w-full rounded-full border border-dashed border-white/25 px-4 py-2.5 text-xs font-semibold text-white/70 transition-colors hover:border-white/40 hover:text-white"
+          >
+            Entrar en modo demo (datos de prueba)
+          </button>
         </GlassPanel>
       </div>
     </div>
